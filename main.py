@@ -72,7 +72,9 @@ def task_lezhin(page):
         page.wait_for_timeout(8000)
 
         if "login" in page.url:
-            print("❌ [Lezhin] 登录失败（仍停留在登录页）。")
+            print("❌ [Lezhin] 登录失败（仍停留在登录页）。可能触发验证码或密码错误。")
+            page.screenshot(path="lezhin_login_fail.png")
+            send_email("[Lezhin] 登录失败", "请查看截图，可能是密码错误或触发了风控验证码。", "lezhin_login_fail.png")
             return
 
         print("✅ [Lezhin] 登录成功！")
@@ -110,16 +112,16 @@ def task_lezhin(page):
             page.goto("https://www.lezhin.com/ko/arcade/attendance", timeout=60000)
             page.wait_for_timeout(5000)
 
-        
+        # ==========================================
         # 5. 精准判断签到状态并执行 (暴力强点版)
         # ==========================================
         print("[Lezhin] 已进入签到页面，等待页面稳定加载...")
-        
+        # 强行等 5 秒，给足页面渲染和动画结束的时间
         page.wait_for_timeout(5000) 
 
         check_btn = None
         try:
-            # 方案 A：直接找文本。
+            # 方案 A：直接找文本。只要页面上有这几个字，不管是 <button> 还是 <div>，全抓出来
             btn_locator = page.locator('text="출석하기"').first
             if not btn_locator.is_visible(timeout=2000):
                 btn_locator = page.locator('text="오늘 출석 완료"').first
@@ -145,7 +147,7 @@ def task_lezhin(page):
                 print("✅ [Lezhin] 检测到未签到，准备强制点击...")
                 page.wait_for_timeout(1000)
                 
-    
+                # ⚠️ 核心魔法：force=True，无视一切遮挡和可见性检查，直接按下去！
                 check_btn.click(timeout=10000, force=True)
                 page.wait_for_timeout(3000) 
                 
@@ -163,11 +165,12 @@ def task_lezhin(page):
         else:
             print("❌ [Lezhin] 绝望：即使强找也找不到任何文字或Class。")
             page.screenshot(path="lezhin_btn_not_found.png", full_page=True)
-            send_email("[Lezhin] 签到失败：找不到按钮", "请查看附图。", "lezhin_btn_not_found.png")
-            
-            except Exception as e:
-        print(f"❌ [Lezhin-{account_label}] 执行异常: {e}")
-        page.screenshot(path=f"lezhin_{account_label}_error.png")
+            send_email("[Lezhin] 签到失败", "找不到按钮，请查看附图。", "lezhin_btn_not_found.png")
+
+    except Exception as e:
+        print(f"❌ [Lezhin] 执行异常: {e}")
+        page.screenshot(path="lezhin_error.png")
+
 
 # ================= 主程序入口 =================
 def main():
