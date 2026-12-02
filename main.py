@@ -164,6 +164,10 @@ def task_lezhin(page):
             print("❌ [Lezhin] 绝望：即使强找也找不到任何文字或Class。")
             page.screenshot(path="lezhin_btn_not_found.png", full_page=True)
             send_email("[Lezhin] 签到失败：找不到按钮", "请查看附图。", "lezhin_btn_not_found.png")
+            
+            except Exception as e:
+        print(f"❌ [Lezhin-{account_label}] 执行异常: {e}")
+        page.screenshot(path=f"lezhin_{account_label}_error.png")
 
 # ================= 主程序入口 =================
 def main():
