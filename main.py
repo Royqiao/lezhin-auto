@@ -110,39 +110,43 @@ def task_lezhin(page):
             page.goto("https://www.lezhin.com/ko/arcade/attendance", timeout=60000)
             page.wait_for_timeout(5000)
 
-        # ==========================================
-        # 5. 精准判断签到状态并执行 (加强重试逻辑)
-        # ==========================================
-        print("[Lezhin] 已进入签到页面，正在检查今日签到状态...")
         
+        # 5. 精准判断签到状态并执行 (暴力强点版)
+        # ==========================================
+        print("[Lezhin] 已进入签到页面，等待页面稳定加载...")
+        
+        page.wait_for_timeout(5000) 
+
         check_btn = None
-        # 最多重试 5 次，每次等 3 秒，给足页面渲染时间
-        for attempt in range(5):
-            try:
-                # 放弃死板的 class，改为文本与 class 双重结合匹配
-                btn_locator = page.locator('button:has-text("출석하기"), button:has-text("오늘 출석 완료"), button[class*="attendance_ctaButton"]').first
-                
-                if btn_locator.is_visible(timeout=3000):
-                    check_btn = btn_locator
-                    break
-                else:
-                    print(f"⏳ 签到按钮还没加载出来，等待 3 秒后重试 ({attempt+1}/5)...")
-                    page.wait_for_timeout(3000)
-            except Exception:
-                page.wait_for_timeout(3000)
+        try:
+            # 方案 A：直接找文本。
+            btn_locator = page.locator('text="출석하기"').first
+            if not btn_locator.is_visible(timeout=2000):
+                btn_locator = page.locator('text="오늘 출석 완료"').first
+            
+            # 方案 B：如果文本找不到，用之前截图的 Class 特征兜底
+            if not btn_locator.is_visible(timeout=2000):
+                btn_locator = page.locator('[class*="attendance_ctaButton"]').first
+            
+            if btn_locator.is_visible():
+                check_btn = btn_locator
+        except Exception as e:
+            print(f"[Lezhin] 查找按钮时发生小卡顿: {e}")
 
         if check_btn:
             btn_text = check_btn.inner_text().strip()
-            print(f"[Lezhin] 识别到签到大按钮文本: '{btn_text}'")
+            print(f"[Lezhin] 发现按钮，文本为: '{btn_text}'")
             
             if "오늘 출석 완료" in btn_text or "완료" in btn_text:
-                print("ℹ️ [Lezhin] 页面显示今日已签到，无需重复点击，直接结束任务。")
+                print("ℹ️ [Lezhin] 页面显示今日已签到，直接结束任务。")
                 return
             
-            elif "출석하기" in btn_text:
-                print("✅ [Lezhin] 检测到未签到，正在执行点击...")
-                page.wait_for_timeout(1000) 
-                check_btn.click(timeout=10000)
+            elif "출석하기" in btn_text or btn_text == "":
+                print("✅ [Lezhin] 检测到未签到，准备强制点击...")
+                page.wait_for_timeout(1000)
+                
+    
+                check_btn.click(timeout=10000, force=True)
                 page.wait_for_timeout(3000) 
                 
                 print("🎉 [Lezhin] 签到成功！")
@@ -150,21 +154,16 @@ def task_lezhin(page):
                 send_email("[Lezhin] 每日签到成功", "今天的 Lezhin 签到已完成，详情见附图。", "lezhin_success.png")
                 return
             else:
-                print(f"⚠️ [Lezhin] 遇到未知按钮文本: '{btn_text}'，尝试强制点击...")
+                print(f"⚠️ [Lezhin] 遇到未知文本: '{btn_text}'，尝试强制点击...")
                 check_btn.click(timeout=10000, force=True)
                 page.wait_for_timeout(3000)
                 page.screenshot(path="lezhin_unknown.png", full_page=True)
-                send_email("[Lezhin] 签到异常", f"未知按钮状态（文本：{btn_text}），已强制点击，请查看附图。", "lezhin_unknown.png")
+                send_email("[Lezhin] 签到异常", f"遇到未知按钮状态（文本：{btn_text}），请查看附图。", "lezhin_unknown.png")
                 return
         else:
-            # 如果重试了5次还找不到，截图并发邮件报警
-            print("❌ [Lezhin] 重试多次依然未能找到最终的签到按钮。保存截图...")
+            print("❌ [Lezhin] 绝望：即使强找也找不到任何文字或Class。")
             page.screenshot(path="lezhin_btn_not_found.png", full_page=True)
-            send_email("[Lezhin] 签到失败：找不到按钮", "页面已跳转到签到页，但未能找到签到按钮，请查看附图确认页面状态。", "lezhin_btn_not_found.png")
-
-    except Exception as e:
-        print(f"❌ [Lezhin] 执行异常: {e}")
-        page.screenshot(path="lezhin_error.png")
+            send_email("[Lezhin] 签到失败：找不到按钮", "请查看附图。", "lezhin_btn_not_found.png")
 
 # ================= 主程序入口 =================
 def main():
